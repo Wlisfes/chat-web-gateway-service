@@ -710,3 +710,10 @@ curl -fsS http://127.0.0.1:3999/api/account/health
 - 变更内容：本机防火墙脚本将 Account 服务端口 `5010` 加入 `chat-web-home` WireGuard 入站白名单，使云端 Gateway 能访问注册为 `10.66.0.2:5010` 的本地 Account 实例。
 - 机器侧操作：WireGuard 隧道建立后，以管理员运行 `allow-wireguard-infrastructure.ps1`；确认 Account 监听 `0.0.0.0:5010`，再从云端执行 `nc -vz 10.66.0.2 5010`。
 - 回滚方法：从脚本 `$ports` 移除 `5010` 并重新运行脚本；同时将本地 Account 的 `NACOS_REGISTER_IP` 注释掉并重启服务。
+
+### 本机部署网络边界
+
+- GitHub 托管任务负责源码检出、验证、镜像构建和部署文件编码，构建状态保留在 GitHub Actions。
+- `chat-home-server` 自托管部署任务禁止使用 `actions/checkout`，也不得从 `codeload.github.com` 下载源码或 Action。
+- 本机部署任务只接收 GitHub 构建任务输出的镜像引用和部署文件内容，然后从 GHCR 拉取镜像并执行本机 Docker 部署。
+- 本机任务权限固定为 `contents: none`、`packages: read`，避免 Actions 为读取仓库隐式准备源码。
