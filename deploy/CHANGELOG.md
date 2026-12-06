@@ -1,5 +1,13 @@
 # 部署变更记录
 
+## 2026-12-06：修复网关重建后静态入口仍指向旧 IP
+
+- 影响机器：`chat-home-server`。
+- 变更内容：`web-gateway.conf` 的静态资源 location 改为通过变量代理 `chat-web-gateway-service:5000`。原先直接使用 upstream 名，Nginx 启动时解析一次；网关容器重建后 worker 继续连接旧 IP，验证码和 Knife4j 带扩展名资源返回 502。同步升级 `@wlisfes/chat-web-base-schema` 到 1.7.51，并补齐其 peer 依赖 `amqplib@2.2.0`。
+- 机器侧操作：已同步到运行中的 `chat-web-nginx` 并 reload。无需改 Gateway 镜像、Nacos 或云端 Nginx。
+- 验证命令：`curl -sk -o /dev/null -w '%{http_code}\n' 'https://chat-web.lisfes.cn/api/auth/codex/write?inverse=1'` 返回 200，类型为 `image/svg+xml`。
+- 回滚方法：恢复本文件旧版本并 reload 本机 Nginx；回滚后需要重启 `chat-web-nginx` 才能清掉缓存的旧 IP。
+
 ## 2026-11-10：发布宿主机端口与 Nacos 长轮询超时
 
 - 影响机器：`chat-home-server`。
