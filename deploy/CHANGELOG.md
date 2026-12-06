@@ -1,5 +1,21 @@
 # 部署变更记录
 
+## 2026-12-06：提高号码文件上传入口上限
+
+- 影响机器：`chat-home-server`。
+- 变更内容：本机 `web-gateway.conf` 和云端 `chat-web.lisfes.cn` HTTPS server 都设置 `client_max_body_size 100m`。Nginx 默认 1 MB，2.9 MB 的号码文件在进入网关前被返回 413，浏览器因此显示 Network Error。上限与短信服务 Multer 保持一致。
+- 机器侧操作：已同步到运行中的 `chat-web-nginx`，并写入云端 `/opt/chat-web-cloud/nginx.conf`，两端均已 reload。无需改 Gateway 镜像或 Nacos。
+- 验证命令：上传 2.9 MB 的号码文件不再返回 `413 Request Entity Too Large`。
+- 回滚方法：删除该配置并 reload 本机 Nginx；回滚后超过 1 MB 的上传会重新返回 413。
+
+## 2026-12-06：开发态客户门户加入跨域白名单
+
+- 影响机器：`chat-home-server`。
+- 变更内容：Nacos `gateway.cors.allowedOrigins` 增加 `http://localhost:5480`。客户门户开发服务从该 Origin 带凭据访问网关，预检没有回 `Access-Control-Allow-Origin` 时，浏览器会把号码文件上传显示成 Network Error。
+- 机器侧操作：已写入 `chat-web-gateway-service.yaml` 和 `chat-web-gateway-service-development.yaml`，保留原有 Origin。无需改 Gateway 镜像、端口或路由。
+- 验证命令：`Origin: http://localhost:5480` 的 `OPTIONS /api/sms/file/mine/upload` 返回 `Access-Control-Allow-Origin: http://localhost:5480` 和 `Access-Control-Allow-Credentials: true`。
+- 回滚方法：从两份 Nacos 白名单删除 `http://localhost:5480`。
+
 ## 2026-12-06：修复网关重建后静态入口仍指向旧 IP
 
 - 影响机器：`chat-home-server`。
