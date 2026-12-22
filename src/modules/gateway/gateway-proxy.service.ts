@@ -25,6 +25,9 @@ type UpgradeableProxy = ProxyRequestHandler & {
     upgrade: (request: Request, socket: Socket, head: Buffer) => void
 }
 
+// 不可用请求的占位目标：回环网段内未监听地址会立即拒绝连接，让代理稳定进入统一错误响应，避免低端口被防火墙静默丢包。
+const UNAVAILABLE_PROXY_TARGET = 'http://127.0.0.2:1'
+
 function parseGatewayInstanceFlag(value: unknown, fallback: boolean): boolean {
     if (typeof value === 'boolean') {
         return value
@@ -191,11 +194,11 @@ export class GatewayProxyService {
                         const hasHealthyInstance = instances.some(instance => isRoutableNacosInstance(instance))
                         if (!hasHealthyInstance) {
                             this.unavailableRequests.add(request)
-                            return 'http://127.0.0.1:1'
+                            return UNAVAILABLE_PROXY_TARGET
                         }
                     } catch {
                         this.unavailableRequests.add(request)
-                        return 'http://127.0.0.1:1'
+                        return UNAVAILABLE_PROXY_TARGET
                     }
                 }
                 // 后备地址必须显式开启；默认传空地址，让 Nacos 无实例时快速失败并返回 503，
@@ -209,7 +212,7 @@ export class GatewayProxyService {
                     )
                     // Force the proxy error path so the response keeps the gateway's
                     // established JSON envelope instead of becoming an Express 500.
-                    return 'http://127.0.0.1:1'
+                    return UNAVAILABLE_PROXY_TARGET
                 })
             },
             pathRewrite: (_path, request) => this.getDownstreamPath(request, this.getMatchedRoute(request)),

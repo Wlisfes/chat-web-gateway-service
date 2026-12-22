@@ -107,7 +107,7 @@ test('网关向下游传递服务前缀且代理错误日志保留完整公开�
         assert.equal(resolvedFallback, '')
 
         Logger.prototype.error = message => errors.push(message)
-        targetUrl = 'http://127.0.0.1:1'
+        targetUrl = 'http://127.0.0.2:1'
         await fetch(`${gatewayUrl}/api/skyline/deploy/sheet/update?source=error`).then(response => response.json())
 
         assert.equal(errors.length, 1)
