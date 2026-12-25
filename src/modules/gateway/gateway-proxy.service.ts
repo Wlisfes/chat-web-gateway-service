@@ -1,3 +1,5 @@
+import { request as httpRequest } from 'node:http'
+import { request as httpsRequest } from 'node:https'
 import type { ClientRequest, IncomingMessage, Server } from 'node:http'
 import type { Socket } from 'node:net'
 import { Injectable, Logger, Optional } from '@nestjs/common'
@@ -88,6 +90,30 @@ export function resolveGatewayBusinessStatusCode(
     if (headerCode !== undefined) return headerCode
     if (!isHttpSuccessStatus(httpStatus)) return httpStatus
     return parseJsonBusinessCode(bodyText ?? '') ?? httpStatus
+}
+
+/** 网关内部拉文档不能用 fetch。Node fetch 会拒绝 5060 这类浏览器禁用端口，短信文档会被直接判失败。 */
+export function requestGatewayHttp(
+    url: URL,
+    options: { headers: Record<string, string>; timeoutMs: number }
+): Promise<{ status: number; body: string }> {
+    const transport = url.protocol === 'https:' ? httpsRequest : httpRequest
+    return new Promise((resolve, reject) => {
+        const client = transport(
+            url,
+            { method: 'GET', headers: options.headers, timeout: options.timeoutMs },
+            response => {
+                const chunks: Buffer[] = []
+                response.on('data', chunk => chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)))
+                response.on('end', () => {
+                    resolve({ status: response.statusCode ?? 0, body: Buffer.concat(chunks).toString('utf8') })
+                })
+            }
+        )
+        client.once('timeout', () => client.destroy(new Error(`请求下游文档超时：${url.origin}`)))
+        client.once('error', reject)
+        client.end()
+    })
 }
 
 function observeProxyBusinessStatusCode(proxyResponse: IncomingMessage, onCode: (code: number) => void): void {
@@ -351,18 +377,17 @@ export class GatewayProxyService {
         const serviceUrl = await this.nacosService.resolveService(route.serviceName, route.fallbackEnabled ? route.fallbackUrl : '')
         const endpoint = new URL('/api/swagger-json', `${serviceUrl.replace(/\/+$/, '')}/`)
         const requestId = resolveRequestId(request.headers['x-request-id'])
-        const response = await fetch(endpoint, {
-            method: 'GET',
+        const response = await requestGatewayHttp(endpoint, {
             headers: {
                 accept: 'application/json',
                 'x-request-id': requestId
             },
-            signal: AbortSignal.timeout(this.serviceConfig.getProxyTimeout())
+            timeoutMs: this.serviceConfig.getProxyTimeout()
         })
-        if (!response.ok) {
+        if (response.status < 200 || response.status >= 300) {
             throw new Error(`下游返回 HTTP ${response.status}`)
         }
-        const document = (await response.json()) as unknown
+        const document = JSON.parse(response.body) as unknown
         if (!document || typeof document !== 'object' || Array.isArray(document)) {
             throw new Error('下游返回了无效的 OpenAPI 文档')
         }

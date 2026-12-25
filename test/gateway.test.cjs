@@ -8,7 +8,8 @@ const {
     isRoutableNacosInstance,
     removeDownstreamCorsHeaders,
     resolveGatewayBusinessStatusCode,
-    normalizeGatewayCreatedResponse
+    normalizeGatewayCreatedResponse,
+    requestGatewayHttp
 } = require('../dist/modules/gateway/gateway-proxy.service')
 const { shouldLogGatewayRequestPath } = require('../dist/modules/gateway/gateway-request-logging.middleware')
 
@@ -40,6 +41,28 @@ test('网关不会透传下游服务的跨域响应头', () => {
     assert.deepEqual(proxyResponse.headers, {
         'content-type': 'application/json; charset=utf-8'
     })
+})
+
+test('网关内部请求可以访问 Node fetch 拒绝的 5060 端口', async () => {
+    const downstreamApplication = express()
+    downstreamApplication.get('/api/swagger-json', (_request, response) => {
+        response.json({ openapi: '3.0.0', paths: { '/health': {} } })
+    })
+    const downstreamServer = await new Promise((resolve, reject) => {
+        const server = downstreamApplication.listen(5060, '127.0.0.1', () => resolve(server))
+        server.once('error', reject)
+    })
+    try {
+        await assert.rejects(fetch('http://127.0.0.1:5060/api/swagger-json'), /fetch failed|bad port/)
+        const response = await requestGatewayHttp(new URL('http://127.0.0.1:5060/api/swagger-json'), {
+            headers: { accept: 'application/json' },
+            timeoutMs: 3000
+        })
+        assert.equal(response.status, 200)
+        assert.equal(JSON.parse(response.body).openapi, '3.0.0')
+    } finally {
+        if (downstreamServer.listening) await close(downstreamServer)
+    }
 })
 
 test('网关代理不记录探活和 Swagger JSON 转发日志', () => {
