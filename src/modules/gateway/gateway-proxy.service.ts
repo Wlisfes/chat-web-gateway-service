@@ -99,17 +99,13 @@ export function requestGatewayHttp(
 ): Promise<{ status: number; body: string }> {
     const transport = url.protocol === 'https:' ? httpsRequest : httpRequest
     return new Promise((resolve, reject) => {
-        const client = transport(
-            url,
-            { method: 'GET', headers: options.headers, timeout: options.timeoutMs },
-            response => {
-                const chunks: Buffer[] = []
-                response.on('data', chunk => chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)))
-                response.on('end', () => {
-                    resolve({ status: response.statusCode ?? 0, body: Buffer.concat(chunks).toString('utf8') })
-                })
-            }
-        )
+        const client = transport(url, { method: 'GET', headers: options.headers, timeout: options.timeoutMs }, response => {
+            const chunks: Buffer[] = []
+            response.on('data', chunk => chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)))
+            response.on('end', () => {
+                resolve({ status: response.statusCode ?? 0, body: Buffer.concat(chunks).toString('utf8') })
+            })
+        })
         client.once('timeout', () => client.destroy(new Error(`请求下游文档超时：${url.origin}`)))
         client.once('error', reject)
         client.end()

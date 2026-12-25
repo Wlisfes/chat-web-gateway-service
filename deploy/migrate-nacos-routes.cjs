@@ -65,7 +65,14 @@ const FEIGN_ROUTES = [
         fallbackUrl: 'http://chat-web-skyline-service:5040'
     },
     // Task 服务只开放服务间入口；容器不发布宿主机端口，按 Nacos 注册的容器网卡 IP 访问。
-    { id: 'feign-task', prefix: '/feign/task', serviceName: 'chat-web-task-service', fallbackUrl: 'http://chat-web-task-service:5010' }
+    { id: 'feign-task', prefix: '/feign/task', serviceName: 'chat-web-task-service', fallbackUrl: 'http://chat-web-task-service:5010' },
+    // 存储服务只开放服务间入口，供各服务经 Feign 访问 Garage 对象存储。
+    {
+        id: 'feign-storage',
+        prefix: '/feign/storage',
+        serviceName: 'chat-web-storage-service',
+        fallbackUrl: 'http://chat-web-storage-service:5100'
+    }
 ]
 
 /** 幂等地补齐一条网关路由；已存在同前缀配置时保持人工维护的内容不变。 */
