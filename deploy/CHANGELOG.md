@@ -1,5 +1,13 @@
 # 部署变更记录
 
+## 2026-12-26：kkFileView 升级到 4.4.0（LuckySheet 预览 xlsx）
+
+- 影响机器：`chat-home-server`。
+- 变更内容：容器镜像由 `keking/kkfileview:4.1.0` 换成 `forcemeter/kkfileview:v4.4.0`（官方 Docker Hub 只到 4.1.0，4.3+ 才新增 xlsx 前端解析）。容器名仍为 `chat-web-kkfileview`，端口 `127.0.0.1:8012`、网络 `chat-web-infrastructure`、内存 1.5G/CPU 1、`--restart unless-stopped` 与原配置一致；`KK_FILE_DIR` 改为 `/opt/kkFileView-4.4.0/file`。`office.type.web=web`（默认）下 xlsx 走前端 LuckySheet 原生编辑界面，docx/pptx/pdf 仍由服务端 LibreOffice 转换。
+- 机器侧操作：`docker stop chat-web-kkfileview && docker rename chat-web-kkfileview chat-web-kkfileview-410-backup` 后以原名称/端口重新 `docker run` 4.4.0；旧容器保留未删用于回滚。同步更新 `RUNBOOK.md` 的版本说明。
+- 验证命令：`https://chat-web-kkfileview.lisfes.cn/onlinePreview?url=<Base64(下载地址)>` 返回 title 含「预览」的 LuckySheet 页面（含 `luckysheet.umd.js`），`getCorsFile` 可取到 xlsx。
+- 回滚方法：`docker rm -f chat-web-kkfileview && docker rename chat-web-kkfileview-410-backup chat-web-kkfileview && docker start chat-web-kkfileview`（4.1.0 静态表格模式）。
+
 ## 2026-12-23：限制容器 CPU 与内存
 
 - 影响机器：`chat-home-server`，Compose 项目 `chat-web-service`。
