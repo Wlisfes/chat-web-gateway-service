@@ -355,6 +355,7 @@ Dozzle 公网入口为 `https://chat-web-dozzle.lisfes.cn`：云端 Nginx 只负
 | `chat-web-kafka`    | `chat-web-kafka.lisfes.cn`    | Kafka TCP `9092`                                             |
 | `chat-web-garage`   | `chat-web-garage.lisfes.cn`   | S3 HTTPS `443`（本机回环 `127.0.0.1:3900`，Docker `chat-web-garage:3900`） |
 | `chat-web-garage-webui` | `chat-web-garage-webui.lisfes.cn` | 管理台 HTTPS `443`；本机也可直接开 `http://127.0.0.1:3909` |
+| `chat-web-kkfileview` | `chat-web-kkfileview.lisfes.cn` | 在线预览 HTTPS `443`（本机回环 `127.0.0.1:8012`，Docker `chat-web-kkfileview:8012`） |
 
 开发电脑无需安装 WireGuard。MySQL、Redis、RabbitMQ 和 Kafka 客户端分别使用上表域名及对应端口；MySQL 使用独立开发账号，不使用 `root`。公网基础设施链路如下：
 
@@ -365,6 +366,8 @@ Dozzle 公网入口为 `https://chat-web-dozzle.lisfes.cn`：云端 Nginx 只负
 
 - Garage：`https://chat-web-garage.lisfes.cn` → 云端 Nginx TLS → WireGuard `10.66.0.2:80` → 本机 Nginx → `chat-web-garage:3900`。同机服务用 `http://chat-web-garage:3900` 或 `http://127.0.0.1:3900`，region 为 `garage`，必须 `forcePathStyle`。不经过业务 Gateway。Admin `3903` 不发布。单节点没有副本。
 
+
+- kkFileView：`https://chat-web-kkfileview.lisfes.cn` → 云端 Nginx TLS → WireGuard `10.66.0.2:80` → 本机 Nginx → `chat-web-kkfileview:8012`。容器 `keking/kkfileview:4.1.0`，只做只读在线预览（xlsx/docx/csv/pdf 由服务端 LibreOffice 转换），不挂业务数据卷，转换缓存由 `KK_CACHE_CLEAN_CRON` 定时清理，上传接口已禁用。前端号码文件页的「预览」按钮拼接 `onlinePreview?url=<base64(下载地址)>` 打开。
 - Garage 管理台：浏览器使用 `https://chat-web-garage-webui.lisfes.cn` → 云端 Nginx TLS → WireGuard `10.66.0.2:80` → 本机 Nginx → `chat-web-garage-webui:3909`。界面支持中英文切换，选择保存在浏览器本地。Admin `3903` 仍不发布。登录账号保存在本机 `garage/webui-auth.txt`，不写入仓库。公网入口已启用：`https://chat-web-garage-webui.lisfes.cn`。
 
 本机端口代理由 `allow-wireguard-infrastructure.ps1` 幂等创建：`18080→16379`、`18081→15674`、`18082→15673`、`18083→19092`。阿里云安全组只应向受信任的开发电脑公网 IP 开放这些 TCP 端口（公网端口仍为 `6379`、`5672`、`15672`、`9092`），禁止向全网开放。
